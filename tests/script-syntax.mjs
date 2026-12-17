@@ -31,8 +31,8 @@ const { tools } = await listHandler({ method: 'tools/list', params: {} }, {});
 // ---- schema declarations: what the handlers read must be declared in the input schema (C3) ----
 const schemaProblems = [];
 {
-  const declared = Object.fromEntries(tools.map((t) => [t.name, new Set(Object.keys(t.inputSchema.properties || {}))]));
-  const names = tools.map((t) => t.name);
+  const declared = Object.fromEntries(tools.map((t) => [t.name.replace(/^indclaude_/, ''), new Set(Object.keys(t.inputSchema.properties || {}))]));
+  const names = tools.map((t) => t.name.replace(/^indclaude_/, ''));
   if (new Set(names).size !== names.length) schemaProblems.push(`duplicate tool names: ${names.filter((n, i) => names.indexOf(n) !== i).join(', ')}`);
   const paragraph = ['name', 'baseStyle', 'fontFamily', 'fontStyle', 'fontSize', 'leading', 'tracking', 'kerning', 'spaceBefore', 'spaceBeforePt', 'spaceAfter', 'spaceAfterPt',
     'firstLineIndent', 'leftIndent', 'rightIndent', 'alignment', 'hyphenation', 'keepWithNext', 'keepLinesTogether', 'keepFirstLines', 'keepLastLines', 'keepWithPrevious',
@@ -120,7 +120,7 @@ const check = (name, args, script) => {
 check('wrapper', {}, buildWrapper('1 + 1;', '/tmp/r.txt'));
 
 for (const tool of tools) {
-  if (tool.name === 'execute_indesign_code') continue; // runs caller-supplied code by design
+  if (tool.name.replace(/^indclaude_/, '') === 'execute_indesign_code') continue; // runs caller-supplied code by design
   for (const args of variants(tool)) {
     captured = [];
     try {

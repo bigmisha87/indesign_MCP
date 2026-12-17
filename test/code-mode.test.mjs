@@ -78,7 +78,7 @@ test('INDESIGN_TOOLS=compact lists the core tools only; every tool stays callabl
   process.env.INDESIGN_TOOLS = 'compact';
   try {
     const s = server();
-    assert.deepEqual(s.registry.list().map((t) => t.name).sort(), [...COMPACT_TOOLS].sort());
+    assert.deepEqual(s.registry.list().map((t) => t.name).sort(), COMPACT_TOOLS.map((n) => `indclaude_${n}`).sort());
     assert.ok(s.registry.names().length > 100);
     assert.match(text(await s.registry.call('describe_tools', { names: ['replace_swatches'] })), /^replace_swatches\(/);
   } finally {

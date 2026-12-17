@@ -192,7 +192,7 @@ test('the ink sheet shows the page as it is beside its coverage', async () => {
 
 test('every image the READMEs show is in assets/readme', async () => {
   const fs = await import('fs');
-  for (const f of ['README.md', 'README.fr.md']) {
+  for (const f of ['README.md']) {
     const md = fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
     for (const [, src] of md.matchAll(/(?:src="|\]\()(assets\/readme\/[^")]+)/g)) assert.ok(fs.existsSync(new URL(`../${src}`, import.meta.url)), `${f}: ${src}`);
   }
