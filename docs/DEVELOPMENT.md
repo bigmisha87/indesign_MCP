@@ -18,7 +18,6 @@ Set these in the `env` block of the MCP client configuration. All are optional.
 | `INDESIGN_ALLOWED_DIRS` | Extra folders the tools may read and write, besides your home folder and the shared folder (`:`-separated on macOS, `;` on Windows). |
 | `INDESIGN_ALLOW_ARBITRARY_CODE` | `1`: enables `execute_indesign_code` (raw ExtendScript). Off by default. |
 | `INDESIGN_NOTES_PATH` | Where `add_improvement_note` writes (default `NOTES.md` in the server folder; the plugin sets the plugin's data folder, which survives updates). |
-| `INDESIGN_INSTALL` | `plugin` (set by the plugin): `check_server_updates` sends the user to Claude Code's plugin update instead of `git`. |
 
 Snapshots and review images live in `$TMPDIR/indesign-mcp-review/`. They are deleted after 3 days (the newest 300 are kept, and the ones the current session still compares against are never deleted). `run_script` works on the open document only (no files, system, menus, saving or exporting); code mode programs run with no file system and no subprocesses.
 

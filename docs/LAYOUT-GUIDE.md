@@ -20,6 +20,7 @@ A document built from scratch starts with its technical frame, settled with the 
    | Baseline grid (= body leading) | 12 pt from the top margin | 14 pt | None | Other |
    | Page numbers | Arabic 1, 2, 3 at the bottom outside | 01, 02, 03 | None | Other |
    | Output | Print (CMYK) | Screen (RGB) | | |
+   | Language and direction | Hebrew, right-to-left (setup_hebrew_document) | English, left-to-right | Both: Hebrew right-to-left with English parts | Other |
    | Fonts | Title and body fonts named in the brief | (propose two installed families: `list_fonts`) | | |
    | Justification (justified text) | Word spacing 100/100/133 %, letter spacing −2/0/2 %, glyph scaling 98/100/102 % | InDesign's default (80/100/133, 0/0/0, 100/100/100) | Text set ragged, no justification | Other |
    | Hyphenation | None | Recommended settings: words of 7+ letters, 2 letters after the first / before the last, 3 hyphens in a row at most, zone 12.7 mm, slider at 7 toward fewer hyphens, no capitalised words, no last word, across columns allowed | InDesign's default (words of 5+ letters, slider in the middle, capitalised words and last word hyphenated) | Other |
@@ -31,9 +32,23 @@ A document built from scratch starts with its technical frame, settled with the 
    - folios on master A (Page numbers), and `set_section` when numbering starts elsewhere;
    - paragraph, character and object styles with the chosen fonts, body leading equal to the baseline grid; `set_justification` with the chosen justification and `hyphenation` (`"off"`, `"recommended"`, `"indesign"`);
 3. **Lay out the pages**: frames with `paragraphStyle`, cut to their text (Text frames) and placed on the columns (Aligning on the grid); objects on their layer (`move_to_layer`); a layout that repeats (chapter openers, a footer, a background) moves to a master as soon as it repeats (Masters); each block, illustration and aligned text set grouped as it is finished (Groups and names). Logos: native paths (`create_path_from_svg`) first, `place_graphic` for .svg/.pdf/.ai/.eps (artboard and bleed: Placing PDF and Illustrator artwork), `create_graphic_from_svg` as the fallback.
-4. **Check**: `get_layout_setup` matches the answers; `find_line_problems({ allPages: true })` then `fix_line_problems` once the text is in place (headings asked about); `measure_word_spacing` on justified pages; `view_page_map` shows the spreads and masters; `render_preview` / `measure_text` for the pages; `export_pdf`.
+4. **Check**: `get_layout_setup` matches the answers; Hebrew text: `check_hebrew` (Hebrew and right-to-left documents); `find_line_problems({ allPages: true })` then `fix_line_problems` once the text is in place (headings asked about); `measure_word_spacing` on justified pages; `view_page_map` shows the spreads and masters; `see_page` (the page as an image, with overset text, empty frames and stray items listed) / `measure_text` for the pages; `export_pdf`.
 
 **Done when** every kickstart answer shows in `get_layout_setup`, every page carries its folio from a master, and the user has the file path. The full tool reference is `docs/TOOLS.md` in the server folder.
+
+## Hebrew and right-to-left documents
+
+A document with Hebrew text is set right-to-left from its first frame. InDesign only shapes Hebrew correctly with paragraph direction right-to-left and a World-Ready composer.
+
+1. **Set up the document** right after `create_document`: `setup_hebrew_document()`. It makes the text defaults and every paragraph style right-to-left, Adobe World-Ready Paragraph Composer, language Hebrew, aligned right, and the page binding right-to-left (the book opens from the right: page 1 is on the left of the first spread). A single-page flyer or poster keeps `bindingRightToLeft: false` only when the user asks.
+2. **Write the text.** `create_text_frame`, `edit_text_frame`, `insert_markdown_text` and `find_replace_text` make every paragraph that contains Hebrew right-to-left automatically (the result says how many). English words inside Hebrew lines and digits stay in their own direction; write them as they read.
+3. **Fonts: sans-serif only** for every Hebrew text, headings, body, numbers and captions alike (e.g. Assistant, Heebo, Rubik, Open Sans Hebrew, Noto Sans Hebrew). Never a serif or slab face (David, Frank Ruhl, Narkis, Times, Garamond, IBM Plex Mono…). For figures in tables use the sans font with tabular figures. `list_fonts` shows what is installed.
+4. **Dates** are written day first, with leading zeros: `17.12.2026`, never `12/17/2026` or `17.12.26`.
+5. **Alignment**: body text `right` or `justify` (justified, last line on the right); centred headings are fine. Never left-aligned Hebrew. `set_rtl({ alignment })` changes it.
+6. **Existing text** (an imported Word file, a client's document): `set_rtl({ allStories: true })` turns every Hebrew paragraph right-to-left and leaves English paragraphs as they are (`onlyHebrew: true`, the default). Paragraph styles: `set_rtl({ styleNames: [...] })`.
+7. **Check** before export: `check_hebrew()` lists every Hebrew paragraph that is not right-to-left, not on a World-Ready composer, not in Hebrew, aligned left, or in a serif font; then `see_page` on each page: punctuation at the left end of the line, numbers and English reading left-to-right inside the line.
+
+**Done when** `check_hebrew` reports no problems and `see_page` shows every Hebrew line right-aligned with its full stop on the left.
 
 ## Layout setup
 

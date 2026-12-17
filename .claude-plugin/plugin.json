@@ -1,14 +1,23 @@
 {
-  "name": "indesign",
-  "description": "Correct, check and build Adobe InDesign documents: surgical corrections with a visual review, client feedback, line breaks, French typography, print checks.",
-  "author": { "name": "yo-l-an" },
-  "repository": "https://github.com/yo-l-an/indesign-mcp-server",
+  "name": "indesign-claude",
+  "description": "INDESIGN.CLAUDE.MCP: build, correct and check Adobe InDesign documents on Windows and Mac, with one undo step per action, a page image after every change, and full Hebrew / right-to-left support.",
+  "author": {
+    "name": "Misha"
+  },
   "license": "MIT",
-  "keywords": ["indesign", "adobe", "print", "layout", "typography"],
+  "keywords": [
+    "indesign",
+    "adobe",
+    "print",
+    "layout",
+    "typography"
+  ],
   "mcpServers": {
-    "indesign": {
+    "indesign-claude-mcp": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/index.js"],
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/index.js"
+      ],
       "env": {
         "INDESIGN_INSTALL": "plugin",
         "INDESIGN_NOTES_PATH": "${CLAUDE_PLUGIN_DATA}/NOTES.md"

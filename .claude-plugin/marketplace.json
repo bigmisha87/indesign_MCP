@@ -1,9 +1,11 @@
 {
-  "name": "indesign-mcp-server",
-  "owner": { "name": "yo-l-an" },
+  "name": "indesign-claude-mcp",
+  "owner": {
+    "name": "Misha"
+  },
   "plugins": [
     {
-      "name": "indesign",
+      "name": "indesign-claude",
       "source": "./",
       "description": "Correct, check and build Adobe InDesign documents from Claude."
     }
