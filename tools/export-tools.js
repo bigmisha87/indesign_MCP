@@ -18,6 +18,7 @@ export function createExportTools(ctx) {
       inputSchema: {
         type: 'object',
         properties: {
+          openAfterExport: { type: 'boolean', description: 'Open the PDF in the viewer after exporting (only when the user asks)', default: false },
           filePath: { type: 'string', description: 'Output PDF file path' },
           preset: { type: 'string', description: 'Preset alias or exact PDF preset name', default: 'HighQualityPrint' },
           pageRange: { type: 'string', description: 'Pages, e.g. "1", "2-3", "1,3-5" or "all"', default: 'all' },
@@ -210,6 +211,9 @@ export function createExportTools(ctx) {
           tmp.name = TMP;
           tmp.useDocumentBleedWithPDF = ${includeBleed ? 'true' : 'false'};
           tmp.includeSlugWithPDF = ${includeSlug ? 'true' : 'false'};
+          // InDesign's "View PDF after Exporting" would open a PDF viewer on every export, and the
+          // viewer then locks the file for the next export: off unless asked
+          try { tmp.viewPDF = ${args.openAfterExport ? 'true' : 'false'}; } catch (e) {}
           ${rangeString ? `app.pdfExportPreferences.pageRange = ${this.jsStr(rangeString)};` : 'app.pdfExportPreferences.pageRange = PageRange.ALL_PAGES;'}
           // spreads hidden in the Pages panel are left out of the PDF unless includeHiddenSpreads
           var __hiddenNames = __hiddenPages(doc), __shown = [];

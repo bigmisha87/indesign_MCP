@@ -1478,7 +1478,9 @@ export function createTextTools(ctx) {
             written++;
           }
         }
-        "Table populated: " + written + " cell(s) written (table has " + table.rows.length + " rows x " + table.columns.length + " columns)";
+        var __tf = null; try { __tf = table.parent; } catch (e) {}
+        "Table populated: " + written + " cell(s) written (table has " + table.rows.length + " rows x " + table.columns.length + " columns)" +
+          ((__tf && __tf.overflows) ? ". Warning: the table does not fit its frame, so some rows are hidden (overset) and their text may not show: enlarge the frame or reduce the text size" : "");
       `;
 
       const result = await this.run(script);

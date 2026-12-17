@@ -910,7 +910,7 @@ async function main() {
   console.log('\nFixed legacy tools');
   if (flyer) await call('activate_document', { name: flyer });
   await test('tables: create_table and populate_table', async () => {
-    let out = await call('create_table', { x: 10, y: 10, width: 100, height: 40, rows: 4, columns: 3, headerRows: 1, footerRows: 1 });
+    let out = await call('create_table', { x: 10, y: 10, width: 100, height: 80, rows: 4, columns: 3, headerRows: 1, footerRows: 1 });
     const frame = idOf(out);
     assert(/rows=4 columns=3 \(header 1, footer 1\)/.test(out), out);
     out = await call('populate_table', { tableIndex: 0, data: [['H1', 'H2', 'H3'], ['a', null, 3]] });

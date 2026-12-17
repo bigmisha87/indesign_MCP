@@ -243,8 +243,8 @@ Create a new document (units: mm). Ask the user where to save it first and pass 
 |---|---|---|
 | `filePath` | string | The .indd file to save the new document to (where the user asked) |
 | `preset` | `A3` \| `A4` \| `A5` \| `Letter` \| `Legal` \| `Custom` | Page size preset Default: `"A4"`. |
-| `width` | number | Page width in mm (Custom only) |
-| `height` | number | Page height in mm (Custom only) |
+| `width` | number | Page width in mm (with height and no preset: a custom size) |
+| `height` | number | Page height in mm (with width and no preset: a custom size) |
 | `orientation` | `Portrait` \| `Landscape` | Presets default to Portrait. For Custom, only applied when given. |
 | `pages` | number | Number of pages Default: `1`. |
 | `facingPages` | boolean | Enable facing pages Default: `false`. |
@@ -897,6 +897,7 @@ Export the active document as PDF. preset: Print/HighQualityPrint = [High Qualit
 
 | Parameter | Type | Description |
 |---|---|---|
+| `openAfterExport` | boolean | Open the PDF in the viewer after exporting (only when the user asks) Default: `false`. |
 | `filePath` *(required)* | string | Output PDF file path |
 | `preset` | string | Preset alias or exact PDF preset name Default: `"HighQualityPrint"`. |
 | `pageRange` | string | Pages, e.g. "1", "2-3", "1,3-5" or "all" Default: `"all"`. |
