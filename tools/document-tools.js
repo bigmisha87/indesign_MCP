@@ -38,8 +38,8 @@ export function createDocumentTools(ctx) {
         properties: {
           filePath: { type: 'string', description: 'The .indd file to save the new document to (where the user asked)' },
           preset: { type: 'string', enum: ['A3', 'A4', 'A5', 'Letter', 'Legal', 'Custom'], description: 'Page size preset', default: 'A4' },
-          width: { type: 'number', description: 'Page width in mm (Custom only)' },
-          height: { type: 'number', description: 'Page height in mm (Custom only)' },
+          width: { type: 'number', description: 'Page width in mm (with height and no preset: a custom size)' },
+          height: { type: 'number', description: 'Page height in mm (with width and no preset: a custom size)' },
           orientation: { type: 'string', enum: ['Portrait', 'Landscape'], description: 'Presets default to Portrait. For Custom, only applied when given.' },
           pages: { type: 'number', description: 'Number of pages', default: 1 },
           facingPages: { type: 'boolean', description: 'Enable facing pages', default: false },
@@ -377,6 +377,8 @@ export function createDocumentTools(ctx) {
     },
 
     async createDocument(args) {
+      // width and height without a preset mean a custom size (an agent rarely says "Custom")
+      if (args.preset === undefined && args.width !== undefined && args.height !== undefined) args = { ...args, preset: 'Custom' };
       const {
         preset = 'A4',
         width,
