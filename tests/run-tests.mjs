@@ -310,7 +310,7 @@ async function main() {
 
   await test('every tool is listed and the arbitrary-code tool stays locked', async () => {
     const { tools } = await client.listTools();
-    const names = tools.map((t) => t.name);
+    const names = tools.map((t) => t.name.replace(/^indclaude_/, ''));
     for (const n of ['list_page_items', 'delete_object', 'rotate_object', 'set_object_geometry', 'send_to_back', 'bring_to_front',
       'send_backward', 'bring_forward', 'set_effects', 'set_object_overprint', 'set_text_frame_options', 'group_objects',
       'ungroup', 'apply_character_style_to_range', 'clear_overrides', 'list_open_documents', 'activate_document',
@@ -2662,7 +2662,7 @@ async function main() {
     let out = await call('run_script', { purpose: 'read', code: 'doc.pages.length', readOnly: true });
     assert(!/Auto snapshot/.test(out), `a readOnly script takes no snapshot: ${out}`);
     out = await call('set_object_fill', { id: rect, swatch: 'Paper' });
-    assert(/Auto snapshot before set_object_fill: backup .*; snapshotId=\S+ – pages 2, 3/.test(out), `the whole spread: ${out}`);
+    assert(/Auto snapshot before (indclaude_)?set_object_fill: backup .*; snapshotId=\S+ – pages 2, 3/.test(out), `the whole spread: ${out}`);
     // the user edits the frame on the facing page in InDesign, between two calls of the agent
     eq(inspect(`app.activeDocument.textFrames.itemByID(${frame}).contents = "Livraison offerte dès 50 euros"; return "ok";`), 'ok', 'user edit');
     out = await call('set_effects', { id: rect, opacity: 50 });
@@ -2676,7 +2676,7 @@ async function main() {
     assert(new RegExp(`\\[user\\] Text frame #${frame}`).test(out), out.slice(0, 1500));
     out = await call('document_history', { id: frame });
     assert(/user \/ other: Text frame/.test(out), out);
-    assert(/agent \(set_object_fill\)/.test(await call('document_history', { source: 'agent' })), 'the agent changes are in the history');
+    assert(/agent \((indclaude_)?set_object_fill\)/.test(await call('document_history', { source: 'agent' })), 'the agent changes are in the history');
     await closeDoc(name);
     testDoc = previous;
   });
@@ -2691,7 +2691,7 @@ async function main() {
       const pages = [];
       for (const id of ids) pages.push((await tools.get_object_info({ id })).match(/page[ =:]+(\\S+)/i)?.[1]);
       return { ids: ids.length, pages };` });
-    assert(/"ids": 4/.test(out) && /\(8 tool call\(s\): create_rectangle, get_object_info\)/.test(out), out);
+    assert(/"ids": 4/.test(out) && /\(8 tool call\(s\): (indclaude_)?create_rectangle, (indclaude_)?get_object_info\)/.test(out), out);
     eq(inspect('return app.activeDocument.rectangles.length;'), '4', 'four rectangles');
     await fails('run_tools', { code: 'return await tools.create_rectangle({ x: "bad", y: 1, width: 1, height: 1 });' }, /create_rectangle: Invalid parameter "x"/);
     out = await call('describe_tools', { query: 'remplacer une police' });
