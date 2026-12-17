@@ -1,0 +1,253 @@
+{
+  "french": {
+    "quote": {
+      "before": "\"Un livre, c'est un objet - pas un fichier...\"",
+      "after": "« Un livre, c’est un objet – pas un fichier… »"
+    },
+    "body": {
+      "before": "L'édition fictive revient: trois jours pour lire, relier et imprimer. Le \"salon\" ouvre le 12 mars: entrée libre, 10000 visiteurs l'an dernier! Les ateliers - reliure, gravure, typographie - sont ouverts à tous. Vous venez?",
+      "after": "L’édition fictive revient : trois jours pour lire, relier et imprimer. Le « salon » ouvre le 12 mars : entrée libre, 10000 visiteurs l’an dernier ! Les ateliers – reliure, gravure, typographie – sont ouverts à tous. Vous venez ?"
+    },
+    "hours": {
+      "before": "10h-19h, vendredi\n10h-22h, samedi\n10h-18h, dimanche\nAtelier: 12€",
+      "after": "10 h-19 h, vendredi\n10 h-22 h, samedi\n10 h-18 h, dimanche\nAtelier : 12 €"
+    }
+  },
+  "grid": {
+    "tolerance": 5,
+    "portrait": {
+      "id": 227,
+      "page": "1",
+      "change": "resized",
+      "before": {
+        "x": 14.9999999999999,
+        "y": 82.5,
+        "w": 53,
+        "h": 41
+      },
+      "after": {
+        "x": 12,
+        "y": 83.267,
+        "w": 60,
+        "h": 42.333
+      },
+      "lines": [
+        {
+          "o": "v",
+          "pos": 12,
+          "kind": "margin",
+          "n": 0
+        },
+        {
+          "o": "v",
+          "pos": 72,
+          "kind": "column-end",
+          "n": 3
+        },
+        {
+          "o": "h",
+          "pos": 83.267,
+          "kind": "baseline",
+          "n": 15
+        },
+        {
+          "o": "h",
+          "pos": 125.6,
+          "kind": "baseline",
+          "n": 25
+        }
+      ],
+      "grid": [
+        {
+          "o": "v",
+          "pos": 12,
+          "kind": "column-start",
+          "n": 1
+        },
+        {
+          "o": "v",
+          "pos": 29.3333333333333,
+          "kind": "column-end",
+          "n": 1
+        },
+        {
+          "o": "v",
+          "pos": 33.3333333333333,
+          "kind": "column-start",
+          "n": 2
+        },
+        {
+          "o": "v",
+          "pos": 50.6666666666667,
+          "kind": "column-end",
+          "n": 2
+        },
+        {
+          "o": "v",
+          "pos": 54.6666666666667,
+          "kind": "column-start",
+          "n": 3
+        },
+        {
+          "o": "v",
+          "pos": 72,
+          "kind": "column-end",
+          "n": 3
+        },
+        {
+          "o": "v",
+          "pos": 76,
+          "kind": "column-start",
+          "n": 4
+        },
+        {
+          "o": "v",
+          "pos": 93.3333333333333,
+          "kind": "column-end",
+          "n": 4
+        },
+        {
+          "o": "v",
+          "pos": 97.3333333333333,
+          "kind": "column-start",
+          "n": 5
+        },
+        {
+          "o": "v",
+          "pos": 114.666666666667,
+          "kind": "column-end",
+          "n": 5
+        },
+        {
+          "o": "v",
+          "pos": 118.666666666667,
+          "kind": "column-start",
+          "n": 6
+        },
+        {
+          "o": "v",
+          "pos": 136,
+          "kind": "column-end",
+          "n": 6
+        }
+      ]
+    },
+    "facade": {
+      "id": 228,
+      "page": "1",
+      "change": "resized",
+      "before": {
+        "x": 80.0000000000001,
+        "y": 137,
+        "w": 54,
+        "h": 44
+      },
+      "after": {
+        "x": 76,
+        "y": 138.3,
+        "w": 60,
+        "h": 42.333
+      },
+      "lines": [
+        {
+          "o": "v",
+          "pos": 76,
+          "kind": "column-start",
+          "n": 4
+        },
+        {
+          "o": "v",
+          "pos": 136,
+          "kind": "margin",
+          "n": 0
+        },
+        {
+          "o": "h",
+          "pos": 138.3,
+          "kind": "baseline",
+          "n": 28
+        },
+        {
+          "o": "h",
+          "pos": 180.633,
+          "kind": "baseline",
+          "n": 38
+        }
+      ],
+      "grid": [
+        {
+          "o": "v",
+          "pos": 12,
+          "kind": "column-start",
+          "n": 1
+        },
+        {
+          "o": "v",
+          "pos": 29.3333333333333,
+          "kind": "column-end",
+          "n": 1
+        },
+        {
+          "o": "v",
+          "pos": 33.3333333333333,
+          "kind": "column-start",
+          "n": 2
+        },
+        {
+          "o": "v",
+          "pos": 50.6666666666667,
+          "kind": "column-end",
+          "n": 2
+        },
+        {
+          "o": "v",
+          "pos": 54.6666666666667,
+          "kind": "column-start",
+          "n": 3
+        },
+        {
+          "o": "v",
+          "pos": 72,
+          "kind": "column-end",
+          "n": 3
+        },
+        {
+          "o": "v",
+          "pos": 76,
+          "kind": "column-start",
+          "n": 4
+        },
+        {
+          "o": "v",
+          "pos": 93.3333333333333,
+          "kind": "column-end",
+          "n": 4
+        },
+        {
+          "o": "v",
+          "pos": 97.3333333333333,
+          "kind": "column-start",
+          "n": 5
+        },
+        {
+          "o": "v",
+          "pos": 114.666666666667,
+          "kind": "column-end",
+          "n": 5
+        },
+        {
+          "o": "v",
+          "pos": 118.666666666667,
+          "kind": "column-start",
+          "n": 6
+        },
+        {
+          "o": "v",
+          "pos": 136,
+          "kind": "column-end",
+          "n": 6
+        }
+      ]
+    }
+  }
+}

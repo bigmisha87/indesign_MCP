@@ -1,0 +1,48 @@
+{
+  "name": "indesign-mcp-server",
+  "version": "2.0.0",
+  "description": "MCP server that lets AI agents lay out and correct Adobe InDesign documents, with a before/after review of every change",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --inspect index.js",
+    "test": "node tests/svg-path.test.mjs && node tests/script-syntax.mjs && npm run test:injection && node tests/run-tests.mjs",
+    "test:live": "node tests/run-tests.mjs",
+    "test:document": "node tests/test-document.mjs",
+    "test:offline": "node tests/svg-path.test.mjs && node tests/script-syntax.mjs && npm run test:injection",
+    "test:scripts": "node tests/script-syntax.mjs",
+    "test:injection": "node --test test/scripts.test.mjs test/injection.test.mjs test/review.test.mjs test/sources.test.mjs test/executor.test.mjs test/policy.test.mjs test/tool-context.test.mjs test/review-compare.test.mjs test/notes.test.mjs test/typesetting.test.mjs test/auto-snapshot.test.mjs test/readme-screenshots.test.mjs test/layout.test.mjs test/designer.test.mjs test/guide.test.mjs test/pdf-place.test.mjs test/code-mode.test.mjs test/composition.test.mjs test/effects.test.mjs test/mcp-skills.test.mjs",
+    "docs": "node scripts/generate-tool-docs.mjs",
+    "screenshots": "node scripts/readme-screenshots.mjs",
+    "screenshots:live": "node scripts/readme-live.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "indesign",
+    "adobe",
+    "automation",
+    "publishing",
+    "desktop-publishing",
+    "claude"
+  ],
+  "author": "yo-l-an",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.31.0",
+    "pdfjs-dist": "^6.4.299",
+    "zod": "^3.25.76"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yo-l-an/indesign-mcp-server.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yo-l-an/indesign-mcp-server/issues"
+  },
+  "homepage": "https://github.com/yo-l-an/indesign-mcp-server#readme"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "indesign-mcp-server",
+  "owner": { "name": "yo-l-an" },
+  "plugins": [
+    {
+      "name": "indesign",
+      "source": "./",
+      "description": "Correct, check and build Adobe InDesign documents from Claude."
+    }
+  ]
+}
