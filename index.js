@@ -34,6 +34,9 @@ import { createTypoTools } from './tools/typo-tools.js';
 import { createCodeTools } from './tools/code-tools.js';
 import { createInkTools } from './tools/ink-tools.js';
 import { createCompositionTools } from './tools/composition-tools.js';
+import { createHebrewTools } from './tools/hebrew-tools.js';
+import { createClaudeTools } from './tools/claude-tools.js';
+import { TOOL_PREFIX, prefixMentions } from './lib/prefix.js';
 import { createRegistry } from './lib/registry.js';
 import { createPolicy } from './lib/policy.js';
 import { createToolContext } from './lib/tool-context.js';
@@ -49,16 +52,28 @@ const PACKAGE_VERSION = (() => {
 // INDESIGN_TOOLS=compact lists only these (about a tenth of the full list's tokens); the agent reaches
 // every other tool through run_tools, or calls it by name after describe_tools
 export const COMPACT_TOOLS = [
-  'get_usage_guide', 'describe_tools', 'run_tools', 'prepare_edit', 'review_compare', 'find_text', 'find_replace_text',
-  'get_document_info', 'list_page_items', 'get_object_info', 'read_feedback', 'read_source_document', 'run_script', 'add_improvement_note',
+  'check_bridge', 'see_page', 'batch', 'undo', 'get_usage_guide', 'describe_tools', 'run_tools',
+  'get_document_info', 'list_page_items', 'get_object_info', 'create_document', 'setup_hebrew_document', 'set_rtl', 'check_hebrew',
+  'create_text_frame', 'edit_text_frame', 'find_text', 'find_replace_text', 'place_image', 'export_pdf', 'save_document', 'run_script',
 ];
+
+const INSTRUCTIONS = prefixMentions([
+  'INDESIGN.CLAUDE.MCP drives Adobe InDesign (Windows through COM, macOS through AppleScript). Every tool is prefixed indclaude_.',
+  'Start with check_bridge. A timeout almost always means a dialog is open in InDesign: ask the user to close it.',
+  'Every modifying call is ONE named step in Edit > Undo ("Claude: <tool>"); undo({ steps }) takes this server\'s steps back and never the user\'s.',
+  'Look at your work: see_page after every visual change (the page as an image plus overset text, empty frames, stray items). Wrong colours, clipped text and broken Hebrew show only in the image.',
+  'Several steps: batch (one round trip, a per-step report naming the failed step) or run_tools (a JavaScript program calling the tools).',
+  'Hebrew: right after create_document run setup_hebrew_document (right-to-left defaults, World-Ready composer, language Hebrew, binding right-to-left). Text tools that write Hebrew make it right-to-left automatically; set_rtl fixes existing text; check_hebrew audits before export. Hebrew pages use sans-serif fonts only; dates are written DD.MM.YYYY.',
+  'Building a layout: get_usage_guide topic "layout". Correcting an existing document: get_usage_guide (scope, prepare_edit, change by id, review_compare, close). Before writing a run_script, describe_tools({ query }) finds the tool that already does it.',
+  'Backups are permanent: delete them only on the user\'s explicit request. A bug or missing feature: add_improvement_note.',
+].join('\n'), ['check_bridge','see_page','set_rtl','check_hebrew','setup_hebrew_document','run_tools','get_usage_guide','prepare_edit','review_compare','describe_tools','run_script','add_improvement_note','create_document']);
 
 export class InDesignMCPServer {
   constructor({ executor } = {}) {
     this.executor = executor || createExecutor();
     this.server = new Server(
       {
-        name: 'indesign-server-complete',
+        name: 'indesign-claude-mcp',
         version: PACKAGE_VERSION,
       },
       {
@@ -67,7 +82,7 @@ export class InDesignMCPServer {
           // Skills over MCP: the skills/ folder (the same skill the Claude Code plugin loads)
           ...skillsCapabilities(),
         },
-        instructions: 'Surgical InDesign corrections for a project manager. Before the first change to a document in a session, read get_usage_guide: the five-step workflow (scope, prepare_edit, change by id, review_compare, close), page names, backups. Building a layout (new document, grids, masters, alternate layouts): get_usage_guide topic "layout". Client files (commented PDF, Word brief or feedback): read_feedback / read_source_document, then triage with the project manager before changing anything. Several steps in a row (a loop over objects, read many → return a little): run_tools, one JavaScript program calling the tools, only its result comes back. Before writing a run_script, describe_tools({ query }) finds the tool that already does it. Backups are permanent: delete them only on the user\'s explicit request. A tool fails or a feature is missing: check_server_updates first (a git clone of the server may already have the fix). A bug, a missing feature, a better way found, or a fix you made to the server files: add_improvement_note (NOTES.md for the author).',
+        instructions: INSTRUCTIONS,
       }
     );
 
@@ -83,6 +98,7 @@ export class InDesignMCPServer {
       createDocumentTools(ctx), createTextTools(ctx), createStyleTools(ctx), createShapeTools(ctx), createExportTools(ctx),
       createExtraTools(ctx), createVectorTools(ctx), createEffectsTools(ctx), createGraphicsTools(ctx), createResourceTools(ctx),
       createLayoutTools(ctx), createMasterTools(ctx), createViewTools(ctx), createScriptTools(ctx), createAlignTools(ctx), createTypoTools(ctx), createCompositionTools(ctx), createInkTools(ctx), createCodeTools(ctx),
+      createHebrewTools(ctx), createClaudeTools(ctx),
     ], { policy: this.policy, listed: process.env.INDESIGN_TOOLS === 'compact' ? COMPACT_TOOLS : null });
     // code mode and tool search reach the registry through the context
     ctx.tools.call = (name, args) => this.registry.call(name, args);
@@ -97,7 +113,10 @@ export class InDesignMCPServer {
     this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const { name, arguments: args } = request.params;
       try {
-        return this.withWorkflowReminder(name, await this.registry.call(name, args), args);
+        const result = this.withWorkflowReminder(name, await this.registry.call(name, args), args);
+        // tool names inside results read with the prefix the client calls them by
+        if (result?.content) result.content = result.content.map((c) => (c.type === 'text' ? { ...c, text: this.registry.prefixText(c.text) } : c));
+        return result;
       } catch (error) {
         // Keep protocol errors (invalid params, unknown tool) as they are: wrapping them again
         // turned them into InternalError and doubled the "MCP error -326xx:" prefix
@@ -126,7 +145,7 @@ export class InDesignMCPServer {
       this.server.sendToolListChanged().catch(() => {});
     };
     await this.server.connect(transport);
-    console.error('Complete InDesign MCP server running on stdio');
+    console.error(`INDESIGN.CLAUDE.MCP running on stdio (${this.executor.adapter}, ${this.registry.names().length} tools, prefix ${TOOL_PREFIX})`);
   }
 }
 

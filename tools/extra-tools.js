@@ -324,6 +324,9 @@ export function createExtraTools(ctx) {
       const script = `
         var doc = __requireDoc();
         var it = ${objExpr(args)};
+        if (typeof it.remove !== "function" || /^(Document|Spread|MasterSpread|Page|Layer)$/.test(it.constructor.name)) {
+          throw new Error("Object " + it.id + " is a " + it.constructor.name + ", not a page item: delete_object removes frames, shapes, lines and groups (pages: delete_page, layers: delete_layer)");
+        }
         var desc = __describe(it);
         it.remove();
         "Deleted: " + desc;

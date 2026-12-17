@@ -110,17 +110,6 @@ export function createNotesTools() {
       },
     },
     {
-      name: 'check_server_updates',
-      modifies: false,
-      description: 'First step when a tool fails, misbehaves or a feature is missing: if the server folder is a git clone, fetch and fast-forward to the new commits of its upstream branch (the fix may already exist), then ask the user to restart the MCP server. A downloaded copy (no git) has nothing to update. Local changes in the server folder are never overwritten.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          apply: { type: 'boolean', description: 'false = only list the new commits', default: true },
-        },
-      },
-    },
-    {
       name: 'read_improvement_notes',
       modifies: false,
       description: 'Read NOTES.md, the improvement notes written so far for the author of this server (bugs, wanted features, workarounds, local fixes), with the path of the server folder.',
@@ -132,10 +121,6 @@ export function createNotesTools() {
     add_improvement_note: async (args) => {
       const { n, file, status } = appendNote(args);
       return { content: [{ type: 'text', text: `Note N${n} written to ${file}.\nBefore you finish, tell the user in one short paragraph: improvements to the server are needed, you wrote them in NOTES.md${status === 'fixed-locally' ? ' (with the local fixes you made)' : ''}, and the notes are ready to be given to the author of the project.` }] };
-    },
-    check_server_updates: async (args) => {
-      const { text } = await checkServerUpdates(ROOT, { apply: args.apply !== false });
-      return { content: [{ type: 'text', text }] };
     },
     read_improvement_notes: async () => {
       const file = notesPath();
