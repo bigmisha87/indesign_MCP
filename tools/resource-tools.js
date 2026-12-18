@@ -272,7 +272,14 @@ export function createResourceTools(ctx) {
               // root styles ([No Paragraph Style], [None]) cannot be redefined
               try { st.appliedFont = target; st.fontStyle = ts; sn.push(st.name); } catch (e) {}
             }`}
-            var dst = "?"; try { var df = doc.fonts.itemByName(p.to.family + "\\t" + ts); dst = df.isValid ? String(df.status).toLowerCase().replace(/_/g, " ") : "not in the document yet"; } catch (e) {}
+            // the document may name the font differently from app.fonts ("Avenir Next (TT)" on a Mac
+            // with two fonts of that family): find it by its PostScript name, then by name
+            var dst = "?"; try {
+              var df = null, ps = ""; try { ps = target.postscriptName; } catch (e) {}
+              for (var k = 0; ps && k < doc.fonts.length; k++) { try { if (doc.fonts[k].postscriptName === ps) { df = doc.fonts[k]; break; } } catch (e) {} }
+              if (!df) { df = doc.fonts.itemByName(p.to.family + "\\t" + ts); if (!df.isValid) df = null; }
+              dst = df ? String(df.status).toLowerCase().replace(/_/g, " ") : "not in the document yet";
+            } catch (e) {}
             out.push(p.from.family + " " + fs + " -> " + p.to.family + " " + ts + ": " + n + " text range(s)" + (sn.length ? ", styles: " + sn.join(", ") : "") + " (target " + dst + ")");
           }
         }
@@ -398,7 +405,9 @@ export function createResourceTools(ctx) {
       var names = [];
       for (var i = 0; i < all.order.length; i++) {
         var f = all.order[i];
-        if (exact !== null && f !== exact) continue;
+        // a family installed twice is named with its format ("Helvetica Neue (TT)", "... (OTF)"):
+        // the plain name finds them all
+        if (exact !== null && f !== exact && f.replace(/ \\((TT|OTF|T1)\\)$/, "") !== exact) continue;
         if (search !== null && f.toLowerCase().indexOf(search) === -1) continue;
         names.push(f);
       }

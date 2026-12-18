@@ -3,7 +3,7 @@
 One MCP server that lets Claude build, correct and check Adobe InDesign documents, on **Windows and macOS**.
 Every tool is prefixed `indclaude_`, so it can live next to other InDesign connectors.
 
-- **One Ctrl+Z per action.** Every modifying tool call is a single named step in Edit > Undo ("Claude: create_text_frame"). `indclaude_undo` takes Claude's steps back and stops at the first step the user made.
+- **One Ctrl+Z per action.** Every modifying tool call is a single named step in Edit > Undo ("Claude: create_text_frame"), the automatic right-to-left for Hebrew included. `indclaude_undo` takes Claude's steps back and stops at the first step the user made.
 - **Claude sees the page.** `indclaude_see_page` returns the page as an image plus a list of overset text, empty frames and items outside the page.
 - **Hebrew and right-to-left.** `setup_hebrew_document`, `set_rtl`, `check_hebrew`; text tools that write Hebrew set it right-to-left automatically (World-Ready Paragraph Composer, language Hebrew, story direction RTL, right alignment). The audit also flags serif fonts on Hebrew text.
 - **Batches.** `indclaude_batch` runs many tool calls in one round trip and names the step that failed; `indclaude_run_tools` runs a JavaScript program that calls the tools.
@@ -65,7 +65,7 @@ Claude Desktop (`claude_desktop_config.json`):
 ## Tests
 
 ```
-npm run test:offline     # no InDesign needed: 356 tests + a syntax check of ~2,700 generated scripts
+npm run test:offline     # no InDesign needed: 365 tests + a syntax check of ~2,700 generated scripts
 npm test                 # live, against a running InDesign
 ```
 

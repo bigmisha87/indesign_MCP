@@ -8,11 +8,11 @@
 //                          World-Ready composer, not in Hebrew, aligned to the left, or set in a
 //                          serif font
 //
-// A hook fixes Hebrew paragraphs automatically after the text tools write Hebrew
-// (INDESIGN_AUTO_RTL=0 turns it off). Property names were checked live against InDesign 2027:
+// A hook fixes Hebrew paragraphs automatically after the text tools write Hebrew, as part of the
+// tool's own undo step (INDESIGN_AUTO_RTL=0 turns it off). Property names were checked live against InDesign 2027:
 // composer "$ID/HL Composer Optyca" = Adobe World-Ready Paragraph Composer, language "Hebrew".
 
-import { withUndo } from '../lib/undo-context.js';
+import { withPreviousStep } from '../lib/undo-context.js';
 
 export const HEBREW_RE = /[֐-׿יִ-ﭏ]/;
 
@@ -211,7 +211,8 @@ hebParas + "\\u0003" + fl.join("\\u0004") + "\\u0003" + lines.join("\\u0004")`;
     },
   };
 
-  // After a text tool wrote Hebrew: make those paragraphs right-to-left (its own undo step)
+  // After a text tool wrote Hebrew: make those paragraphs right-to-left. Part of the tool's own undo
+  // step (withPreviousStep): one Ctrl+Z takes back the text and its direction together
   const TEXT_TOOLS = new Set(['create_text_frame', 'edit_text_frame', 'insert_markdown_text', 'find_replace_text', 'populate_table']);
   const hooks = {
     async afterModify(def, args) {
@@ -221,7 +222,7 @@ hebParas + "\\u0003" + fl.join("\\u0004") + "\\u0003" + lines.join("\\u0004")`;
       // right-to-left, so English comes out with its full stops at the start of the line
       let ltrNote = null;
       if (/[A-Za-z]{2,}/.test(argText.replace(/"[A-Za-z]+":/g, ''))) {
-        const flipped = await withUndo('auto left-to-right', () => ctx.run(`// auto-direction hook
+        const flipped = await withPreviousStep(() => ctx.run(`// auto-direction hook
 var doc = app.activeDocument, n = 0, rtlRe = /[\\u0590-\\u05FF\\uFB1D-\\uFB4F\\u0600-\\u06FF]/;
 for (var s = 0; s < doc.stories.length; s++) {
   var st = doc.stories[s], any = false;
@@ -238,7 +239,7 @@ n`));
         if (Number(flipped)) ltrNote = `Latin text: ${flipped} paragraph(s) set left-to-right automatically (InDesign's default here is right-to-left).`;
       }
       if (!HEBREW_RE.test(argText)) return ltrNote;
-      const fixed = await withUndo('hebrew auto-RTL', () => ctx.run(`// auto-direction hook
+      const fixed = await withPreviousStep(() => ctx.run(`// auto-direction hook
 ${RTL_FN}
 var doc = app.activeDocument, o = ${ctx.jsJson(opts({}))}, n = 0;
 for (var s = 0; s < doc.stories.length; s++) {
