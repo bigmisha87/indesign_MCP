@@ -200,6 +200,7 @@ export function createShapeTools(ctx) {
         ${radius > 0 ? `shape.topLeftCornerRadius = shape.topRightCornerRadius = shape.bottomLeftCornerRadius = shape.bottomRightCornerRadius = ${radius}; shape.topLeftCornerOption = shape.topRightCornerOption = shape.bottomLeftCornerOption = shape.bottomRightCornerOption = CornerOptions.ROUNDED_CORNER;` : ''}
         ${fillColor ? 'shape.fillColor = fill;' : ''}
         ${strokeColor ? `shape.strokeColor = stroke; shape.strokeWeight = "${this.jsNum(strokeWidth, 'strokeWidth')}pt";` : ''}
+        ${Number(strokeWidth) === 0 ? 'shape.strokeWeight = 0; try { shape.strokeColor = doc.swatches.itemByName("None"); } catch (e) {}' : ''}
         "${label} created: " + __describe(shape);
       `;
 

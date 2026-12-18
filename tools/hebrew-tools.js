@@ -46,6 +46,8 @@ function __rtl(p, o) {
     if (o.forceAlign || leftish) p.justification = Justification[o.align];
   }
   if (o.digits) { try { p.digitsType = DigitsTypeOptions[o.digits]; } catch (e) {} }
+  // Hebrew is not hyphenated: a word split with a hyphen reads as a mistake
+  if (o.language === "Hebrew") { try { p.hyphenation = false; } catch (e) {} }
   try { p.characterDirection = CharacterDirectionOptions.DEFAULT_DIRECTION; } catch (e) {}
 }
 function __hasHebrew(s) { return /[\\u0590-\\u05FF\\uFB1D-\\uFB4F]/.test(s); }
