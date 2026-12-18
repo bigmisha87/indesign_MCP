@@ -56,12 +56,14 @@ export async function toolNames() {
 export async function runTool(name, args) {
   const { server, captured } = await loadServer();
   const before = captured.length;
+  // the tool's own last script: the automatic text-direction hook runs after it (tools/hebrew-tools.js)
+  const own = () => captured.slice(before).filter((sc) => !String(sc).includes('// auto-direction hook')).pop() ?? null;
   try {
     await server.registry.call(name, args);
   } catch (e) {
-    return { error: e, script: captured.length > before ? captured[captured.length - 1] : null };
+    return { error: e, script: own() };
   }
-  return { error: null, script: captured.length > before ? captured[captured.length - 1] : null };
+  return { error: null, script: own() };
 }
 
 /**

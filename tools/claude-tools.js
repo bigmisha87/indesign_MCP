@@ -61,6 +61,23 @@ export function createClaudeTools(ctx) {
         },
       },
     },
+    {
+      name: 'create_outlines',
+      modifies: true,
+      description: 'Turn a text frame into vector shapes (Type > Create Outlines): the text becomes one compound shape, which can then hold a photo (place_image_in_shape: "image inside the letters") or take a fill, stroke or gradient. The text is no longer editable afterwards. Optional x/y/width/height (mm) stretch the shape to an exact box, e.g. to match a reference layout. Returns the new shape id.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          frameId: { type: 'number', description: 'Id of the text frame to outline' },
+          keepText: { type: 'boolean', description: 'Keep the original text frame as well (hidden behind the shapes)', default: false },
+          x: { type: 'number', description: 'Left edge of the outlines in mm (with y, width, height)' },
+          y: { type: 'number', description: 'Top edge in mm' },
+          width: { type: 'number', description: 'Width in mm' },
+          height: { type: 'number', description: 'Height in mm' },
+        },
+        required: ['frameId'],
+      },
+    },
   ];
 
   const handlers = {
@@ -125,6 +142,29 @@ for (var i = 0; i < items.length; i++) {
       }
       const head = failed ? `${failed} step(s) failed.` : `All ${a.steps.length} steps ok.`;
       return { content: [{ type: 'text', text: `Batch: ${head}\n${lines.join('\n')}` }, ...images], ...(failed ? { isError: true } : {}) };
+    },
+
+    async create_outlines(a) {
+      const id = ctx.jsNum(a.frameId, 'frameId');
+      const box = ['x', 'y', 'width', 'height'].filter((k) => a[k] !== undefined);
+      if (box.length && box.length !== 4) throw new Error('Give all of x, y, width and height (mm), or none');
+      const gb = box.length ? [ctx.jsNum(a.y, 'y'), ctx.jsNum(a.x, 'x'), ctx.jsNum(a.y, 'y') + ctx.jsNum(a.height, 'height'), ctx.jsNum(a.x, 'x') + ctx.jsNum(a.width, 'width')] : null;
+      if (gb && (gb[2] <= gb[0] || gb[3] <= gb[1])) throw new Error('width and height must be positive');
+      const raw = await ctx.run(`
+var doc = __requireDoc();
+var f = doc.pageItems.itemByID(${id});
+if (!f.isValid) throw new Error("No object with id ${id}");
+f = f.getElements()[0];
+if (f.constructor.name !== "TextFrame") throw new Error("Object ${id} is a " + f.constructor.name + ", not a text frame");
+if (f.overflows) throw new Error("Text frame ${id} has overset text: make it fit first, or the hidden text would be lost");
+var r = f.createOutlines(${a.keepText ? 'false' : 'true'});
+if (!r.length) throw new Error("The frame had no text to outline");
+var shape = r[0];
+if (r.length > 1) { var g = []; for (var i = 0; i < r.length; i++) g.push(r[i]); shape = doc.groups.add(g); }
+${gb ? `shape.geometricBounds = ${ctx.jsJson(gb)};` : ''}
+var b = shape.geometricBounds;
+"Outlines created: id=" + shape.id + " (" + shape.constructor.name + ", " + (shape.paths ? shape.paths.length + " path(s)" : r.length + " shapes grouped") + ") at x " + __r(b[1]) + " y " + __r(b[0]) + " mm, " + __r(b[3] - b[1]) + " x " + __r(b[2] - b[0]) + " mm. The text is now shapes: place_image_in_shape({ shapeId: " + shape.id + " }) puts a photo inside the letters."`);
+      return ctx.respond(raw, 'Create Outlines');
     },
 
     async undo(a) {

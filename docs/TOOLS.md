@@ -73,7 +73,7 @@ create_path_from_svg({
 ## Tools
 
 <!-- TOOLS:START -->
-_166 tools. Generated from the server's tool schemas by `npm run docs`._
+_167 tools. Generated from the server's tool schemas by `npm run docs`._
 
 ### Other
 
@@ -1386,6 +1386,9 @@ Place an image into an existing shape (path, rectangle, oval, polygon) which act
 | `contentOffsetX` | number | Move the image inside the shape (mm) |
 | `contentOffsetY` | number | Move the image inside the shape (mm) |
 | `contentScale` | number | Scale of the image content in percent |
+| `imageX` | number | Exact placement: left edge of the whole image on the page in mm (with imageY and imageWidth; the height follows the image proportions). Overrides fitOption, contentScale and offsets |
+| `imageY` | number | Exact placement: top edge of the whole image on the page in mm |
+| `imageWidth` | number | Exact placement: width of the whole image in mm |
 | `pdfPage` | number | PDF / AI: page (Illustrator: artboard) to place, 1-based Default: `1`. |
 | `crop` | `pdf` \| `art` \| `trim` \| `bleed` \| `media` \| `content_visible` \| `content_all` | PDF / AI: what to place: pdf (crop box; for an .ai the artboard), trim (the artboard), bleed (artboard + bleed, from a PDF exported with bleed; an .ai has none), art, media, content_visible, content_all Default: `"pdf"`. |
 | `position` | `artboard` \| `bleed` | With crop "bleed": artboard (default) = x, y, width, height describe the artboard and the bleed hangs outside (onto the document bleed for a full-page visual; in a shape: the artboard is fitted, the bleed is cut by the shape); bleed = they describe the whole graphic including the bleed |
@@ -2205,6 +2208,19 @@ Undo the last steps this server made in the active document (Edit > Undo). Only 
 | Parameter | Type | Description |
 |---|---|---|
 | `steps` | number | How many steps to undo (1-50) Default: `1`. |
+
+#### `indclaude_create_outlines`
+
+Turn a text frame into vector shapes (Type > Create Outlines): the text becomes one compound shape, which can then hold a photo (indclaude_place_image_in_shape: "image inside the letters") or take a fill, stroke or gradient. The text is no longer editable afterwards. Optional x/y/width/height (mm) stretch the shape to an exact box, e.g. to match a reference layout. Returns the new shape id.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `frameId` *(required)* | number | Id of the text frame to outline |
+| `keepText` | boolean | Keep the original text frame as well (hidden behind the shapes) Default: `false`. |
+| `x` | number | Left edge of the outlines in mm (with y, width, height) |
+| `y` | number | Top edge in mm |
+| `width` | number | Width in mm |
+| `height` | number | Height in mm |
 
 <!-- TOOLS:END -->
 

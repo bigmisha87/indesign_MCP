@@ -216,8 +216,30 @@ hebParas + "\\u0003" + fl.join("\\u0004") + "\\u0003" + lines.join("\\u0004")`;
   const hooks = {
     async afterModify(def, args) {
       if (process.env.INDESIGN_AUTO_RTL === '0' || !TEXT_TOOLS.has(def.name)) return null;
-      if (!HEBREW_RE.test(JSON.stringify(args || {}))) return null;
-      const fixed = await withUndo('hebrew auto-RTL', () => ctx.run(`${RTL_FN}
+      const argText = JSON.stringify(args || {});
+      // the mirror case: InDesign set up for Hebrew (Middle East editions) makes every new paragraph
+      // right-to-left, so English comes out with its full stops at the start of the line
+      let ltrNote = null;
+      if (/[A-Za-z]{2,}/.test(argText.replace(/"[A-Za-z]+":/g, ''))) {
+        const flipped = await withUndo('auto left-to-right', () => ctx.run(`// auto-direction hook
+var doc = app.activeDocument, n = 0, rtlRe = /[\\u0590-\\u05FF\\uFB1D-\\uFB4F\\u0600-\\u06FF]/;
+for (var s = 0; s < doc.stories.length; s++) {
+  var st = doc.stories[s], any = false;
+  for (var p = 0; p < st.paragraphs.length; p++) {
+    var para = st.paragraphs[p], c = para.contents;
+    if (para.paragraphDirection === ParagraphDirectionOptions.RIGHT_TO_LEFT_DIRECTION && /[A-Za-z]/.test(c) && !rtlRe.test(c)) {
+      para.paragraphDirection = ParagraphDirectionOptions.LEFT_TO_RIGHT_DIRECTION; n++; any = true;
+    }
+  }
+  if (any) { var all = true; for (var q = 0; q < st.paragraphs.length; q++) if (rtlRe.test(st.paragraphs[q].contents)) { all = false; break; }
+    if (all) { try { st.storyPreferences.storyDirection = StoryDirectionOptions.LEFT_TO_RIGHT_DIRECTION; } catch (e) {} } }
+}
+n`));
+        if (Number(flipped)) ltrNote = `Latin text: ${flipped} paragraph(s) set left-to-right automatically (InDesign's default here is right-to-left).`;
+      }
+      if (!HEBREW_RE.test(argText)) return ltrNote;
+      const fixed = await withUndo('hebrew auto-RTL', () => ctx.run(`// auto-direction hook
+${RTL_FN}
 var doc = app.activeDocument, o = ${ctx.jsJson(opts({}))}, n = 0;
 for (var s = 0; s < doc.stories.length; s++) {
   var st = doc.stories[s], any = false;
@@ -228,7 +250,8 @@ for (var s = 0; s < doc.stories.length; s++) {
   if (any) __storyRtl(st);
 }
 n`));
-      return Number(fixed) ? `Hebrew: ${fixed} paragraph(s) set right-to-left automatically (World-Ready composer, language Hebrew).` : null;
+      const heb = Number(fixed) ? `Hebrew: ${fixed} paragraph(s) set right-to-left automatically (World-Ready composer, language Hebrew).` : null;
+      return [ltrNote, heb].filter(Boolean).join('\n') || null;
     },
   };
 

@@ -65,7 +65,7 @@ Claude Desktop (`claude_desktop_config.json`):
 ## Tests
 
 ```
-npm run test:offline     # no InDesign needed: 355 tests + a syntax check of ~2,700 generated scripts
+npm run test:offline     # no InDesign needed: 356 tests + a syntax check of ~2,700 generated scripts
 npm test                 # live, against a running InDesign
 ```
 

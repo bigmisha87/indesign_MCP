@@ -320,6 +320,9 @@ export function createVectorTools(ctx) {
           contentOffsetX: { type: 'number', description: 'Move the image inside the shape (mm)' },
           contentOffsetY: { type: 'number', description: 'Move the image inside the shape (mm)' },
           contentScale: { type: 'number', description: 'Scale of the image content in percent' },
+          imageX: { type: 'number', description: 'Exact placement: left edge of the whole image on the page in mm (with imageY and imageWidth; the height follows the image proportions). Overrides fitOption, contentScale and offsets' },
+          imageY: { type: 'number', description: 'Exact placement: top edge of the whole image on the page in mm' },
+          imageWidth: { type: 'number', description: 'Exact placement: width of the whole image in mm' },
           ...PDF_PROPS,
         },
         required: ['shapeId', 'imagePath'],
@@ -814,6 +817,8 @@ export function createVectorTools(ctx) {
     const fit = has(args.fitOption) ? args.fitOption : 'FILL_PROPORTIONALLY';
     const fits = { FILL_PROPORTIONALLY: 'FitOptions.FILL_PROPORTIONALLY', PROPORTIONALLY: 'FitOptions.PROPORTIONALLY', CONTENT_TO_FRAME: 'FitOptions.CONTENT_TO_FRAME', CENTER_CONTENT: 'FitOptions.CENTER_CONTENT', NONE: null };
     if (!(fit in fits)) throw new Error(`Invalid fitOption: ${fit}`);
+    if ([args.imageX, args.imageY, args.imageWidth].filter(has).length % 3) throw new Error('Exact placement needs imageX, imageY and imageWidth together');
+    if (has(args.imageWidth) && !(Number(args.imageWidth) > 0)) throw new Error('imageWidth must be positive');
     const pdf = pdfPlacement(args, validated);
     const pp = pdfPlaceScript(pdf);
     // crop bleed, position artboard: the artboard (not the graphic with its bleed) is fitted to the shape
@@ -847,8 +852,10 @@ export function createVectorTools(ctx) {
         ${pp.restore}
       }
       ${fitStep}
-      ${has(args.contentScale) ? `shape.graphics[0].horizontalScale = ${jsNum(args.contentScale, 'contentScale')}; shape.graphics[0].verticalScale = ${jsNum(args.contentScale, 'contentScale')};` : ''}
-      ${has(args.contentOffsetX) || has(args.contentOffsetY) ? `shape.graphics[0].move(undefined, [${has(args.contentOffsetX) ? jsNum(args.contentOffsetX, 'contentOffsetX') : 0}, ${has(args.contentOffsetY) ? jsNum(args.contentOffsetY, 'contentOffsetY') : 0}]);` : ''}
+      ${has(args.imageWidth) ? `var __g = shape.graphics[0], __gb = __g.geometricBounds, __ratio = (__gb[2] - __gb[0]) / (__gb[3] - __gb[1]);
+        __g.geometricBounds = [${jsNum(args.imageY, 'imageY')}, ${jsNum(args.imageX, 'imageX')}, ${jsNum(args.imageY, 'imageY')} + ${jsNum(args.imageWidth, 'imageWidth')} * __ratio, ${jsNum(args.imageX, 'imageX')} + ${jsNum(args.imageWidth, 'imageWidth')}];` : ''}
+      ${has(args.contentScale) && !has(args.imageWidth) ? `shape.graphics[0].horizontalScale = ${jsNum(args.contentScale, 'contentScale')}; shape.graphics[0].verticalScale = ${jsNum(args.contentScale, 'contentScale')};` : ''}
+      ${(has(args.contentOffsetX) || has(args.contentOffsetY)) && !has(args.imageWidth) ? `shape.graphics[0].move(undefined, [${has(args.contentOffsetX) ? jsNum(args.contentOffsetX, 'contentOffsetX') : 0}, ${has(args.contentOffsetY) ? jsNum(args.contentOffsetY, 'contentOffsetY') : 0}]);` : ''}
       "Image placed in shape: " + __describePath(shape) + ${info};
     `;
     return respond(await run(script), 'Place Image In Shape');
