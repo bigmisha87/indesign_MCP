@@ -105,6 +105,57 @@ test('replace_fonts changes text everywhere and the styles naming the font; refu
   assert.match(error.message, /to\.family/);
 });
 
+test('replace_fonts finds the target in the document by PostScript name ("Avenir Next (TT)" on a Mac)', async () => {
+  const script = await ok('replace_fonts', { replacements: [{ from: { family: 'Arial', style: 'Regular' }, to: { family: 'Avenir Next', style: 'Regular' } }] });
+  assert.match(script, /ps = target\.postscriptName/);
+  assert.match(script, /doc\.fonts\[k\]\.postscriptName === ps/);
+  assert.match(script, /doc\.fonts\.itemByName\(p\.to\.family \+ "\\t" \+ ts\)/, 'the name lookup stays as the fallback');
+});
+
+test('list_fonts: a plain family name finds the family InDesign names with its format ("Helvetica Neue (TT)")', async () => {
+  const script = await ok('list_fonts', { family: 'Helvetica Neue' });
+  assert.match(script, /var exact = "Helvetica Neue";/);
+  assert.match(script, /f !== exact && f\.replace\(\/ \\\(\(TT\|OTF\|T1\)\\\)\$\/, ""\) !== exact/);
+  // the same test inside InDesign, run here on the names a Mac with two Helvetica Neue fonts lists
+  const keep = (f, exact) => !(exact !== null && f !== exact && f.replace(/ \((TT|OTF|T1)\)$/, '') !== exact);
+  const families = ['Helvetica', 'Helvetica Neue (OTF)', 'Helvetica Neue (TT)', 'Helvetica Neue Condensed'];
+  assert.deepEqual(families.filter((f) => keep(f, 'Helvetica Neue')), ['Helvetica Neue (OTF)', 'Helvetica Neue (TT)']);
+  assert.deepEqual(families.filter((f) => keep(f, 'Helvetica Neue (TT)')), ['Helvetica Neue (TT)'], 'a name with its format finds that one only');
+});
+
+test('font help: a family InDesign lists only with its format is installed, so a wrong style names its styles', async () => {
+  const { PRELUDE } = await import('../lib/script-runtime.js');
+  const from = PRELUDE.slice(PRELUDE.indexOf('function __fontHelp('));
+  const source = from.slice(0, from.indexOf('\n}\n') + 2);
+  // the families of a Mac with an OpenType Helvetica Neue next to macOS's own
+  const families = { 'Helvetica': ['Regular', 'Bold'], 'Helvetica Neue (OTF)': ['55 Roman'], 'Helvetica Neue (TT)': ['Regular', 'Bold'] };
+  const help = new Function('__fontFamilies', `${source}\nreturn __fontHelp;`)(() => ({ order: Object.keys(families).sort(), map: families }));
+  assert.equal(help('Helvetica Neue', 'Boldx'), 'Font family Helvetica Neue has no style Boldx. Available styles: Helvetica Neue (TT): Regular, Bold; Helvetica Neue (OTF): 55 Roman');
+  assert.equal(help('Helvetica', 'Black'), 'Font family Helvetica has no style Black. Available styles: Regular, Bold');
+  assert.match(help('Helvetica Nue', 'Bold'), /^Font not installed: Helvetica Nue \(Bold\)\. Did you mean: /);
+});
+
+test('create_table shares the asked width and height out over the columns and rows', async () => {
+  const script = await ok('create_table', { x: 10, y: 10, width: 100, height: 80, rows: 4, columns: 3, headerRows: 1, footerRows: 1 });
+  assert.match(script, /var __iw = 100, __ih = 80;/);
+  assert.match(script, /table\.columns\.everyItem\(\)\.width = __iw \/ table\.columns\.length;/);
+  assert.match(script, /table\.rows\.everyItem\(\)\.height = __ih \/ table\.rows\.length;/);
+  // half of each outer border stays inside the frame (a table taller than its frame is overset),
+  // the weights read in mm whatever the stroke units, and the script units given back
+  assert.match(script, /__iw -= \(table\.leftBorderStrokeWeight \+ table\.rightBorderStrokeWeight\) \/ 2/);
+  assert.match(script, /__ih -= \(table\.topBorderStrokeWeight \+ table\.bottomBorderStrokeWeight\) \/ 2/);
+  assert.match(script, /app\.scriptPreferences\.measurementUnit = MeasurementUnits\.MILLIMETERS;\s*try \{[\s\S]*?\} finally \{ app\.scriptPreferences\.measurementUnit = __smu; \}/);
+  // sized after the rows and columns exist, inside the try that removes the frame on failure
+  assert.ok(script.indexOf('footerRowCount = 1') < script.indexOf('__iw / table'), 'sizes set after the row counts');
+  assert.ok(script.indexOf('__ih / table') < script.indexOf('frame.remove()'), 'sizing inside the try');
+});
+
+test('populate_table names the cells whose text is hidden (overset)', async () => {
+  const script = await ok('populate_table', { tableIndex: 0, data: [['body']], includeHeaders: false });
+  assert.match(script, /if \(rowCells\[c\]\.overflows\) overset\.push\("row " \+ \(r \+ offset \+ 1\) \+ " column " \+ \(c \+ 1\)\)/);
+  assert.match(script, /cell\(s\) too small for their text/);
+});
+
 test('list_document_fonts reads document fonts, the Document fonts folder and flags hidden installed fonts (N74)', async () => {
   const script = await ok('list_document_fonts', {});
   assert.match(script, /doc\.fonts\.length/);
@@ -119,6 +170,18 @@ test('set_spread_options hides or shows spreads; exports list or include hidden 
   const pdf = await ok('export_pdf', { filePath: `${out}.pdf`, includeHiddenSpreads: true });
   assert.match(pdf, /doc\.spreads\[hs\]\.spreadHidden = false/);
   assert.match(await ok('export_images', { folderPath: out }), /skippedHidden\.push/);
+});
+
+test('export_pdf opens no PDF viewer unless asked, and gives the user\'s "View PDF after Exporting" back', async () => {
+  const out = `${process.env.HOME}/indesign-mcp-test-${process.pid}.pdf`;
+  const script = await ok('export_pdf', { filePath: out });
+  // an application setting: a preset has no viewPDF (setting it there threw, silently, and the viewer opened)
+  assert.doesNotMatch(script, /tmp\.viewPDF/);
+  assert.match(script, /__view = app\.pdfExportPreferences\.viewPDF; app\.pdfExportPreferences\.viewPDF = false;/);
+  assert.match(script, /if \(__view !== null\) \{ try \{ app\.pdfExportPreferences\.viewPDF = __view; \} catch \(e\) \{\} \}/);
+  assert.ok(script.indexOf('viewPDF = false') < script.indexOf('doc.exportFile('), 'set before the export');
+  assert.ok(script.indexOf('doc.exportFile(') < script.indexOf('viewPDF = __view'), 'given back after it');
+  assert.match(await ok('export_pdf', { filePath: out, openAfterExport: true }), /app\.pdfExportPreferences\.viewPDF = true;/);
 });
 
 test('find_replace_text by point size: format change only, never deleting text; several frames (N10, N14, N18)', async () => {

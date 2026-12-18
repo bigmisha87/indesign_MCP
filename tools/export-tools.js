@@ -206,14 +206,17 @@ export function createExportTools(ctx) {
         var tmp = app.pdfExportPresets.add({ name: TMP });
         var pdfFile = File(${this.jsStr(validatedPath)});
         if (!pdfFile.parent.exists) pdfFile.parent.create();
+        // InDesign's "View PDF after Exporting" would open a PDF viewer on every export (Acrobat
+        // stops at its limit of open files), and the viewer then locks the file for the next
+        // export: off unless asked. It is an application setting, presets do not carry it; the
+        // user's own setting is given back after the export
+        var __view = null;
+        try { __view = app.pdfExportPreferences.viewPDF; app.pdfExportPreferences.viewPDF = ${args.openAfterExport ? 'true' : 'false'}; } catch (e) { __view = null; }
         try {
           tmp.properties = base.properties;
           tmp.name = TMP;
           tmp.useDocumentBleedWithPDF = ${includeBleed ? 'true' : 'false'};
           tmp.includeSlugWithPDF = ${includeSlug ? 'true' : 'false'};
-          // InDesign's "View PDF after Exporting" would open a PDF viewer on every export, and the
-          // viewer then locks the file for the next export: off unless asked
-          try { tmp.viewPDF = ${args.openAfterExport ? 'true' : 'false'}; } catch (e) {}
           ${rangeString ? `app.pdfExportPreferences.pageRange = ${this.jsStr(rangeString)};` : 'app.pdfExportPreferences.pageRange = PageRange.ALL_PAGES;'}
           // spreads hidden in the Pages panel are left out of the PDF unless includeHiddenSpreads
           var __hiddenNames = __hiddenPages(doc), __shown = [];
@@ -222,6 +225,7 @@ export function createExportTools(ctx) {
           finally { for (var hs2 = 0; hs2 < __shown.length; hs2++) { try { __shown[hs2].spreadHidden = true; } catch (e) {} } }
         } finally {
           try { tmp.remove(); } catch (e) {}
+          if (__view !== null) { try { app.pdfExportPreferences.viewPDF = __view; } catch (e) {} }
         }
         if (!pdfFile.exists) throw new Error("PDF export did not create the file");
         "PDF exported: " + pdfFile.fsName + " (requested preset " + ${this.jsStr(preset)} + ", effective preset " + (base.name === ${this.jsStr(presetName)} ? base.name : ${this.jsStr(presetName)} + " = " + base.name) + ", pages " + ${this.jsStr(positions === null ? 'all' : (has(args.layout) ? `layout ${args.layout}, document positions ` + this.absoluteRange(positions).replace(/\+/g, '') : String(pageRange).replace(/\s+/g, '')))} + ", bleed " + ${includeBleed ? '"included"' : '"not included"'} + ", slug " + ${includeSlug ? '"included"' : '"not included"'} + ")" + (__hiddenNames.length ? (__shown.length ? "\\nPages on hidden spreads included: " : "\\nLeft out (spreads hidden in the Pages panel; includeHiddenSpreads: true exports them): pages ") + __hiddenNames.join(", ") : "");

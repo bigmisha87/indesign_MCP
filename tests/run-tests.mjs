@@ -29,6 +29,9 @@ const APP = process.env.INDESIGN_APP_NAME || 'Adobe InDesign 2026';
 const FONT = process.env.INDESIGN_TEST_FONT || (IS_WINDOWS ? 'Segoe UI' : 'Helvetica Neue');
 const FONT_STYLE_2 = process.env.INDESIGN_TEST_FONT_STYLE || (IS_WINDOWS ? 'Semibold' : 'Medium');
 const FONT_TYPO = FONT.slice(0, -1); // misspelled family for the suggestion tests
+// The family as InDesign names it, for regexes: with a second font of the same name installed
+// (e.g. an OpenType Helvetica Neue next to macOS's own), InDesign adds the format: "Helvetica Neue (TT)"
+const FONT_NAME = `${FONT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?: \\((?:TT|OTF|T1)\\))?`;
 // Real-world sample graphics shipped in the repo (override with INDESIGN_TEST_AI / INDESIGN_TEST_EPS / INDESIGN_TEST_JPG)
 const SAMPLES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'sample-files');
 for (const [key, name] of [['INDESIGN_TEST_AI', 'sample-1MB.ai'], ['INDESIGN_TEST_EPS', 'sample-1MB.eps'], ['INDESIGN_TEST_JPG', 'sample-1MB.jpg']]) {
@@ -101,6 +104,11 @@ async function newDoc(args) {
   const name = out.match(/Document created: (.+?) - /)?.[1];
   assert(name, `create_document should report the document name: ${out}`);
   createdDocs.push(name);
+  // The tests place pages and margins left to right. InDesign set up for Hebrew or Arabic (Middle
+  // East features) binds new documents on the right, which turns page 1 into a left page
+  await call('set_document_setup', { binding: 'left' });
+  // a document created at a path is saved there: it stays without unsaved changes
+  if (args?.filePath) await call('save_document', { name });
   return name;
 }
 async function closeDoc(name) {
@@ -441,7 +449,10 @@ async function main() {
     cmykNear(u, [77.1, 13.1, 49.3, 17.7], 'updated swatch CMYK');
     // convert_rgb_to_cmyk reports the gamut
     let conv = await call('convert_rgb_to_cmyk', { hex: '#2e7d32' });
-    assert((psoV3 ? /CMYK 72\.7,10\.4,89\.5,28\.9/.test(conv) && /PSO Coated v3/.test(conv) : /CMYK [\d.]+,/.test(conv)) && /reproduced accurately/.test(conv), conv);
+    // delta E < 3 reads "reproduced accurately"; other profiles get up to 8 above ("slightly different")
+    assert(psoV3
+      ? /CMYK 72\.7,10\.4,89\.5,28\.9/.test(conv) && /PSO Coated v3/.test(conv) && /reproduced accurately/.test(conv)
+      : /CMYK [\d.]+,/.test(conv) && /reproduced accurately|slightly different after conversion/.test(conv), conv);
     conv = await call('convert_rgb_to_cmyk', { hex: '#1976d2' });
     assert(/OUTSIDE the print gamut/.test(conv) && /looks like #[0-9A-F]{6}/.test(conv), `out-of-gamut colours are flagged: ${conv}`);
     conv = await call('convert_rgb_to_cmyk', { hex: '#2e7d32', conversion: 'simple' });
@@ -460,13 +471,13 @@ async function main() {
       name: 'Title', fontFamily: FONT, fontStyle: 'Bold', fontSize: 24, leading: 28, tracking: 10, kerning: 'Optical',
       spaceBeforePt: 6, spaceAfter: 2, firstLineIndent: 3, leftIndent: 2, hyphenation: false, keepWithNext: 1, keepLinesTogether: true, alignment: 'LEFT_ALIGN',
     });
-    assert(new RegExp(`font=${FONT} Bold`).test(out), `applied font is reported: ${out}`);
+    assert(new RegExp(`font=${FONT_NAME} Bold`).test(out), `applied font is reported: ${out}`);
     assert(/size=24pt/.test(out) && /leading=28pt/.test(out) && /tracking=10/.test(out) && /firstLineIndent=3mm/.test(out) && /hyphenation=false/.test(out), out);
     near(numAfter(out, 'spaceBefore'), 2.117, 0.01, '6 pt in mm');
     out = await call('create_paragraph_style', { name: 'Body', baseStyle: 'Title', fontFamily: FONT, fontStyle: 'Regular', fontSize: 10, leading: 13 });
-    assert(new RegExp(`font=${FONT} Regular`).test(out), out);
+    assert(new RegExp(`font=${FONT_NAME} Regular`).test(out), out);
     out = await call('modify_paragraph_style', { styleName: 'Body', fontStyle: FONT_STYLE_2, spaceAfterPt: 4 });
-    assert(new RegExp(`fontStyle=${FONT_STYLE_2}`).test(out) && new RegExp(`font=${FONT} ${FONT_STYLE_2}`).test(out), out);
+    assert(new RegExp(`fontStyle=${FONT_STYLE_2}`).test(out) && new RegExp(`font=${FONT_NAME} ${FONT_STYLE_2}`).test(out), out);
     await call('modify_paragraph_style', { styleName: 'Body', fontStyle: 'Regular', fontSize: 10 });
     // The text tests expect German typography (quotes, dashes); InDesign converts quotes for the text language,
     // which otherwise follows the UI language (e.g. French quotes in a French InDesign)
@@ -490,7 +501,7 @@ async function main() {
     assert(headline > 0, `frame id returned: ${out}`);
     assert(/overflows=false/.test(out), out);
     const list = await call('list_text_frames');
-    assert(new RegExp(`id=${headline}\\b[^\\n]*style="Title" size=24pt font="${FONT} Bold"`).test(list), `style values must not be overridden by defaults: ${list}`);
+    assert(new RegExp(`id=${headline}\\b[^\\n]*style="Title" size=24pt font="${FONT_NAME} Bold"`).test(list), `style values must not be overridden by defaults: ${list}`);
     // explicit parameters still apply
     const o2 = await call('create_text_frame', { content: 'Explicit', paragraphStyle: 'Body', fontSize: 33, x: 10, y: 40, width: 120, height: 20 });
     assert(new RegExp(`id=${idOf(o2)}\\b[^\\n]*size=33pt`).test(await call('list_text_frames')), 'explicit fontSize is applied');
@@ -755,7 +766,10 @@ async function main() {
     // a new file needs no confirmation; writing over an existing one does
     const fresh = path.join(outDir, 'new.pdf');
     fs.rmSync(fresh, { force: true });
+    // "View PDF after Exporting" is the user's: switched off for the export only, then given back
+    const viewBefore = inspect('return app.pdfExportPreferences.viewPDF;');
     assert(/exported/i.test(await call('export_pdf', { filePath: fresh })) && fs.existsSync(fresh), 'new file without confirmation');
+    eq(inspect('return app.pdfExportPreferences.viewPDF;'), viewBefore, 'the user\'s "View PDF after Exporting" setting is unchanged');
     await fails('export_pdf', { filePath: fresh }, /confirm/i);
     for (const preset of ['Print', 'Web', 'HighQualityPrint', 'PressQuality']) {
       const file = path.join(outDir, `${preset}.pdf`);
@@ -906,6 +920,36 @@ async function main() {
     await call('delete_object', { id: t, confirmDestructive: true });
   });
 
+  await test('Hebrew and English text: the automatic direction is part of the tool\'s own undo step', async () => {
+    const doc = await newDoc();
+    try {
+      const rect = idOf(await call('create_rectangle', { x: 10, y: 150, width: 20, height: 20 }));
+      const steps = () => Number(inspect('return app.activeDocument.undoHistory.length;'));
+      // each text gets a style of the opposite direction, so each hook has a real change to make (new
+      // scripted text does not follow the document's default direction, which differs between machines)
+      inspect(`var d = app.activeDocument;
+        d.paragraphStyles.add({ name: "Dir LTR", paragraphDirection: ParagraphDirectionOptions.LEFT_TO_RIGHT_DIRECTION });
+        d.paragraphStyles.add({ name: "Dir RTL", paragraphDirection: ParagraphDirectionOptions.RIGHT_TO_LEFT_DIRECTION }); return "ok";`);
+      const isRtl = (id) => inspect(`return app.activeDocument.pageItems.itemByID(${id}).paragraphs[0].paragraphDirection === ParagraphDirectionOptions.RIGHT_TO_LEFT_DIRECTION;`);
+      const valid = (id) => inspect(`return app.activeDocument.pageItems.itemByID(${id}).isValid;`);
+      for (const [content, rtl, note] of [['שלום עולם.', true, /right-to-left automatically/], ['Hello world.', false, /left-to-right automatically/]]) {
+        const before = steps();
+        const out = await call('create_text_frame', { content, paragraphStyle: rtl ? 'Dir LTR' : 'Dir RTL', x: 10, y: 10, width: 100, height: 20 });
+        const id = idOf(out);
+        assert(note.test(out), `the hook changed the direction: ${out}`);
+        eq(isRtl(id), String(rtl), `${content} direction`);
+        eq(steps(), before + 1, `${content}: one undo step for the text and its direction`);
+        eq(inspect('return app.activeDocument.undoName;'), 'Claude: create_text_frame', 'the step keeps the tool\'s name');
+        const undone = await call('undo', { steps: 1 });
+        assert(/\b1 undone: Claude: (indclaude_)?create_text_frame\b/.test(undone), undone);
+        eq(valid(id), 'false', `${content}: one Ctrl+Z removes the frame, direction included`);
+        eq(valid(rect), 'true', 'the step before stays');
+      }
+    } finally {
+      await closeDoc(doc);
+    }
+  });
+
 
   console.log('\nFixed legacy tools');
   if (flyer) await call('activate_document', { name: flyer });
@@ -913,6 +957,14 @@ async function main() {
     let out = await call('create_table', { x: 10, y: 10, width: 100, height: 80, rows: 4, columns: 3, headerRows: 1, footerRows: 1 });
     const frame = idOf(out);
     assert(/rows=4 columns=3 \(header 1, footer 1\)/.test(out), out);
+    // the table fills the asked 100 x 80 mm (not InDesign's default 14 mm columns), and fits its frame
+    const size = inspect(`var mu = app.scriptPreferences.measurementUnit; app.scriptPreferences.measurementUnit = MeasurementUnits.MILLIMETERS;
+      try { var f = app.activeDocument.pageItems.itemByID(${frame}), t = f.tables[0], w = 0, h = 0; for (var i = 0; i < t.columns.length; i++) w += t.columns[i].width; for (var j = 0; j < t.rows.length; j++) h += t.rows[j].height; return w + " " + h + " " + f.overflows; }
+      finally { app.scriptPreferences.measurementUnit = mu; }`).split(' ');
+    // rows and columns stop half a border inside the frame (0.18 mm with the default 1 pt border)
+    near(Number(size[0]), 100, 0.5, 'table width in mm');
+    near(Number(size[1]), 80, 0.5, 'table height in mm');
+    eq(size[2], 'false', 'the table fits its frame (not overset)');
     out = await call('populate_table', { tableIndex: 0, data: [['H1', 'H2', 'H3'], ['a', null, 3]] });
     assert(/6 cell\(s\) written/.test(out), out);
     const cells = inspect(`var t = app.activeDocument.pageItems.itemByID(${frame}).tables[0]; return [t.rows[0].cells[0].contents, t.rows[1].cells[0].contents, "[" + t.rows[1].cells[1].contents + "]", t.rows[1].cells[2].contents].join("|");`);
@@ -1885,7 +1937,8 @@ async function main() {
     // list with values and usage
     await call('create_gradient_swatch', { name: 'GradC4', stops: [{ swatch: 'Brand2 Spot', position: 0 }, { swatch: 'Other', position: 100 }] });
     const list = await call('list_color_swatches');
-    assert(/• Brand2 Spot {2}\(Color, CMYK spot \[0, 70(\.\d+)?, 9\d(\.\d+)?, 0\]\)/.test(list), `values are listed (the colour-managed CMYK of #FF6600): ${list}`);
+    // the same range as the update above: the exact numbers depend on the document's CMYK profile
+    assert(/• Brand2 Spot {2}\(Color, CMYK spot \[0, [67]\d(\.\d+)?, (9\d|100)(\.\d+)?, 0\]\)/.test(list), `values are listed (the colour-managed CMYK of #FF6600): ${list}`);
     assert(new RegExp(`Brand2 Spot[^\\n]*used: 2 fill\\(s\\), 0 stroke\\(s\\), 0 style\\(s\\), ids (${rect},${other}|${other},${rect})`).test(list), `usage with ids: ${list}`);
     assert(/Other {2}\(Color, CMYK process \[0, 0, 0, 50\]\) {2}used: not used/.test(list), 'an unused swatch says so');
     assert(/GradC4 {2}\(Gradient, linear: 0% Brand2 Spot \| 100% Other\)/.test(list), `gradients list their stops: ${list}`);
@@ -1930,19 +1983,19 @@ async function main() {
     const all = await call('list_fonts', { limit: 5 });
     assert(/=== FONTS: \d+ of \d+ installed families ===/.test(all) && /\.\.\. \d+ more/.test(all), all);
     const hel = await call('list_fonts', { search: FONT.toLowerCase() });
-    assert(new RegExp(`${FONT}: .*\\bBold\\b`).test(hel), `families with their styles: ${hel}`);
+    assert(new RegExp(`${FONT_NAME}: .*\\bBold\\b`).test(hel), `families with their styles: ${hel}`);
     const one = await call('list_fonts', { family: FONT });
-    assert(new RegExp(`^${FONT}: `, 'm').test(one) && (one.match(/^.+: /gm) || []).length >= 2, one);
+    assert(new RegExp(`^${FONT_NAME}: `, 'm').test(one) && (one.match(/^.+: /gm) || []).length >= 2, one);
     const missing = await fails('list_fonts', { family: FONT_TYPO }, new RegExp(`Font not installed: ${FONT_TYPO}`));
-    assert(new RegExp(`Did you mean: ${FONT} \\[`).test(missing), `suggestions in the error: ${missing}`);
+    assert(new RegExp(`Did you mean: ${FONT_NAME} \\[`).test(missing), `suggestions in the error: ${missing}`);
     const noStyle = await fails('create_paragraph_style', { name: 'T3', fontFamily: FONT, fontStyle: 'Boldx' }, /has no style Boldx/);
     assert(/Available styles: .*Bold/.test(noStyle), `the available styles are listed: ${noStyle}`);
     const near = await fails('create_paragraph_style', { name: 'T3', fontFamily: FONT_TYPO, fontStyle: 'Bold' }, new RegExp(`Font not installed: ${FONT_TYPO} \\(Bold\\)`));
-    assert(new RegExp(`Did you mean: ${FONT}`).test(near), near);
+    assert(new RegExp(`Did you mean: ${FONT_NAME}`).test(near), near);
     await fails('create_text_frame', { content: 'x', fontFamily: 'Zzzz Unknown' }, /Font not installed: Zzzz Unknown.*Use list_fonts/);
     // "Family Style" written as one family name is understood
     out = await call('create_paragraph_style', { name: 'T4', fontFamily: `${FONT} Bold` });
-    assert(new RegExp(`font=${FONT} Bold`).test(out) && /fontStyle=Bold/.test(out), `"${FONT} Bold" works as family + style: ${out}`);
+    assert(new RegExp(`font=${FONT_NAME} Bold`).test(out) && /fontStyle=Bold/.test(out), `"${FONT} Bold" works as family + style: ${out}`);
     await fails('list_fonts', { limit: 0 }, /limit must be/);
     await closeDoc(name);
     testDoc = flyer;
@@ -2333,7 +2386,10 @@ async function main() {
       out = await call('list_page_items', { pageIndex: 0 });
       assert(/ink-photo_tac220\.tif/.test(out), out);
     }
-    // the review images show the bleed: the before image is wider than the trimmed page
+    // the review images show the bleed: the before image is wider than the trimmed page. The ink fix
+    // alone may not show on the page: with U.S. Web Coated (SWOP) 400 % and 280 % black both render
+    // as pure black, so give page 1 a change every colour profile shows
+    await call('set_effects', { id: rid, opacity: 80 });
     out = await call('review_compare', { language: 'en', crop: false, maxImages: 0 });
     const img = out.match(/\(files\): (\S+\.png)/)?.[1];
     assert(img && fs.existsSync(img), out);
@@ -2616,7 +2672,7 @@ async function main() {
     out = await call('replace_fonts', { replacements: [{ from: { family: 'Arial', style: 'Regular' }, to: { family: FONT, style: 'Regular' } }] });
     assert(/text range\(s\)/.test(out) && /target installed/.test(out), out);
     out = await call('list_document_fonts');
-    assert(new RegExp(`${FONT} Regular – installed`).test(out) && !/Arial/.test(out), out);
+    assert(new RegExp(`${FONT_NAME} Regular – installed`).test(out) && !/Arial/.test(out), out);
     await fails('replace_fonts', { replacements: [{ from: { family: FONT, style: 'Regular' }, to: { family: 'No Such Font', style: 'Regular' } }] }, /No Such Font|not installed|not found/i);
     await closeDoc(name);
     testDoc = previous;

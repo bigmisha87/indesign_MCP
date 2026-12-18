@@ -1438,6 +1438,22 @@ export function createTextTools(ctx) {
           table.bodyRowCount = ${rows - head - foot};
           ${head > 0 ? `table.headerRowCount = ${head};` : ''}
           ${foot > 0 ? `table.footerRowCount = ${foot};` : ''}
+          // tables.add() makes columns of InDesign's default width (about 14 mm) and rows of one
+          // line, whatever the frame: share the asked width and height out instead. Half of each
+          // outer border lies outside the rows and columns, and a table taller than the frame is
+          // overset: leave those halves (and 0.01 mm against rounding) inside the frame
+          var __ins = frame.textFramePreferences.insetSpacing;
+          var __iw = ${nw}, __ih = ${nh};
+          if (__ins instanceof Array) { __iw -= __ins[1] + __ins[3]; __ih -= __ins[0] + __ins[2]; } else { __iw -= 2 * __ins; __ih -= 2 * __ins; }
+          // stroke weights follow the stroke units (points by default): read them in mm
+          var __smu = app.scriptPreferences.measurementUnit;
+          app.scriptPreferences.measurementUnit = MeasurementUnits.MILLIMETERS;
+          try {
+            __iw -= (table.leftBorderStrokeWeight + table.rightBorderStrokeWeight) / 2 + 0.01;
+            __ih -= (table.topBorderStrokeWeight + table.bottomBorderStrokeWeight) / 2 + 0.01;
+          } finally { app.scriptPreferences.measurementUnit = __smu; }
+          table.columns.everyItem().width = __iw / table.columns.length;
+          table.rows.everyItem().height = __ih / table.rows.length;
         } catch (e) {
           frame.remove();
           throw e;
@@ -1470,16 +1486,19 @@ export function createTextTools(ctx) {
         var tableData = ${this.jsJson(cells)};
         // includeHeaders=false: leave the header rows alone and start in the first body row
         var offset = ${includeHeaders ? '0' : 'table.headerRowCount'};
-        var written = 0;
+        var written = 0, overset = [];
         for (var r = 0; r < tableData.length && r + offset < table.rows.length; r++) {
           var rowCells = table.rows[r + offset].cells;
           for (var c = 0; c < tableData[r].length && c < rowCells.length; c++) {
             rowCells[c].contents = tableData[r][c];
             written++;
+            // a cell too narrow for a word hides it: its contents then reads empty
+            try { if (rowCells[c].overflows) overset.push("row " + (r + offset + 1) + " column " + (c + 1)); } catch (e) {}
           }
         }
         var __tf = null; try { __tf = table.parent; } catch (e) {}
         "Table populated: " + written + " cell(s) written (table has " + table.rows.length + " rows x " + table.columns.length + " columns)" +
+          (overset.length ? ". Warning: " + overset.length + " cell(s) too small for their text, which is hidden (overset): " + overset.slice(0, 10).join(", ") + (overset.length > 10 ? ", ..." : "") + ". Widen the columns or reduce the text size" : "") +
           ((__tf && __tf.overflows) ? ". Warning: the table does not fit its frame, so some rows are hidden (overset) and their text may not show: enlarge the frame or reduce the text size" : "");
       `;
 

@@ -66,6 +66,32 @@ test('modifying tools reach the executor with their undo name, reads without', a
   assert.equal(names.at(-1), null);
 });
 
+test('the automatic text direction is undone with the tool that wrote the text (one Ctrl+Z), also inside batch', async () => {
+  const seen = [];
+  const executor = createExecutor({
+    adapter: memoryAdapter(() => '1'),
+    tempDir: fs.mkdtempSync(path.join(os.tmpdir(), 'idc-undo-dir-')),
+  });
+  const run = executor.run;
+  executor.run = (s) => { seen.push({ hook: String(s).includes('// auto-direction hook'), name: currentUndoName() }); return run(s); };
+  const { InDesignMCPServer } = await import('../index.js');
+  const server = new InDesignMCPServer({ executor });
+  const hooks = () => seen.filter((x) => x.hook);
+  for (const [args, label] of [[{ content: 'שלום עולם.', x: 10, y: 10, width: 80, height: 20 }, 'Hebrew'], [{ content: 'Hello world.', x: 10, y: 40, width: 80, height: 20 }, 'English']]) {
+    seen.length = 0;
+    await server.registry.call('create_text_frame', args);
+    assert.ok(hooks().length, `${label}: the direction hook ran`);
+    assert.ok(seen.some((x) => !x.hook && x.name === 'Claude: create_text_frame'), `${label}: the tool's own step`);
+    // null = UndoModes.AUTO_UNDO: InDesign folds the hook into the step before it, the tool's
+    for (const h of hooks()) assert.equal(h.name, null, `${label}: no undo step of its own`);
+  }
+  seen.length = 0;
+  await server.registry.call('batch', { steps: [{ tool: 'create_text_frame', args: { content: 'שלום', x: 10, y: 70, width: 80, height: 20 } }] });
+  assert.ok(hooks().length);
+  for (const h of hooks()) assert.equal(h.name, null, 'inside batch the hook is not named after the batch either');
+  assert.equal(seen.filter((x) => /hebrew auto-RTL|auto left-to-right/.test(x.name || '')).length, 0);
+});
+
 test('errors thrown inside the undo group lose InDesign\'s prefix', async () => {
   const { parseEnvelope } = await import('../lib/executor.js');
   assert.equal(parseEnvelope('ERR 1 5\nUncaught JavaScript exception: No object').message, 'No object');
